@@ -10,6 +10,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versions
 [SemVer](https://semver.org/): `MAJOR` = data/API breaks, `MINOR` = new features,
 `PATCH` = fixes.
 
+## [1.16.1] — 2026-11-27
+
+### Added
+- **Drop fence from the crosshair.** The crosshair HUD now has **Drop fence** beside
+  *Drop waypoint*: it puts a fence exactly on the crosshair (150 m to start) and opens
+  the usual name / radius / enter-exit editor. No need to move the map centre first.
+- **Track colour setting** (Settings → *Track colour*): Red (default), Blue, Orange or
+  *Per track* for the old palette.
+
+### Changed
+- **Tracks are red and much easier to see.** The line is drawn with a white casing under
+  it (width + 3 px) and is thicker (3.6 px, 5 px while recording), so it reads on pale
+  topo and dark forest alike instead of disappearing into the contour lines. Existing
+  tracks change too — the colour comes from the setting, not from what was stored.
+- The Tracks panel swatches use the same resolved colour.
+
+### Tests
+- `tests/e2e.py` (136 checks): the track pixel sampled on the map is red
+  (`[226, 69, 55]`), *Per track* still returns the stored colour, the crosshair shows
+  Drop fence, and the fence it creates sits exactly on the crosshair point.
+
 ## [1.16.0] — 2026-11-27
 
 ### Added

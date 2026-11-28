@@ -329,6 +329,7 @@
     units: 'imperial', coordFormat: 'dd', night: false, awake: true, highAccuracy: true,
     labels: true, grid: false, trail: true,
     pinStyle: 'modern',       // modern rounded pins | classic silhouettes
+    trackColor: 'red',        // red | blue | orange | auto (per track)
     compassRose: true,        // small compass on the map
     zoneAlerts: true, zoneSound: true, zoneVibrate: true, zoneShow: true,
     provider: null,          // null = choose a sensible default for the location on first run
@@ -343,6 +344,16 @@
   D.activeTrack = null;
 
   const TRACK_COLORS = ['#53c2d6', '#e2801f', '#8ec46a', '#c9a227', '#b07ad0', '#e2513f', '#4aa3d8'];
+
+  /* Track colours. Red by default: on a beige topo a cyan line disappears, and the
+     map draws a white casing under it so it reads on dark forest too. "Per track"
+     keeps the old palette for people who label tracks by colour. */
+  D.TRACK_COLOR_CHOICES = { red: '#e0392b', blue: '#2f7fd6', orange: '#e2801f' };
+  D.trackColor = function (trk) {
+    const pick = D.settings && D.settings.trackColor;
+    if (pick && pick !== 'auto') return D.TRACK_COLOR_CHOICES[pick] || D.TRACK_COLOR_CHOICES.red;
+    return (trk && trk.color) || D.TRACK_COLOR_CHOICES.red;
+  };
 
   /* ------------------------------- load ------------------------------- */
   D.load = function () {

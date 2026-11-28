@@ -368,9 +368,20 @@
         if (Math.abs(p.x - lastX) < 1.2 && Math.abs(p.y - lastY) < 1.2) continue;   // simplify
         ctx.lineTo(p.x, p.y); lastX = p.x; lastY = p.y;
       }
-      ctx.lineWidth = trk.active ? 4 : 2.5;
-      ctx.strokeStyle = trk.color || U.cssVar('--map-track', '#53c2d6');
-      ctx.globalAlpha = trk.active ? 0.95 : 0.7;
+      const colour = (H.Data && H.Data.trackColor)
+        ? H.Data.trackColor(trk)
+        : (trk.color || U.cssVar('--map-track', '#e0392b'));
+      const width = trk.active ? 5 : 3.6;
+      // white casing first: a track has to read over pale topo and dark forest alike
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = width + 3;
+      ctx.strokeStyle = 'rgba(255,255,255,.9)';
+      ctx.stroke();
+      ctx.lineWidth = width;
+      ctx.strokeStyle = colour;
+      ctx.globalAlpha = trk.active ? 1 : 0.94;
       ctx.stroke();
       ctx.restore();
     });

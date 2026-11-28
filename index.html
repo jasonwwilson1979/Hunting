@@ -121,6 +121,7 @@
   </div>
   <div class="pin-actions">
     <button class="mini-btn" id="btnPinDrop" type="button">Drop waypoint</button>
+    <button class="mini-btn" id="btnPinFence" type="button">Drop fence</button>
     <button class="mini-btn" id="btnPinDone" type="button">Done</button>
   </div>
 </div>
@@ -417,6 +418,14 @@
     <label class="switch-row"><span>Compass rose on the map</span><input type="checkbox" id="setCompassRose" checked></label>
     <label class="switch-row"><span>Lat/lon grid</span><input type="checkbox" id="setGrid"></label>
     <label class="switch-row"><span>Show tracks on map</span><input type="checkbox" id="setTrail" checked></label>
+    <label class="row-field"><span>Track colour</span>
+      <select id="setTrackColor">
+        <option value="red">Red (most visible)</option>
+        <option value="blue">Blue</option>
+        <option value="orange">Orange</option>
+        <option value="auto">Per track</option>
+      </select>
+    </label>
 
     <h3 class="group-title">Diagnostics</h3>
     <p class="muted small mono" id="diagInfo">&mdash;</p>

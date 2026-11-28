@@ -34,7 +34,7 @@
     'btnSun', 'btnMenu', 'navTargetBar', 'navTargetArrow', 'navTargetName', 'navTargetDist',
     'btnNavClear', 'trackHud', 'trackDist', 'trackTime', 'trackPts', 'btnZoomIn', 'btnZoomOut',
     'btnLocate', 'btnCompass', 'btnMeasure', 'scaleLine', 'scaleText', 'attribution',
-    'btnPin', 'pinHud', 'pinCoords', 'pinFromYou', 'btnPinDrop', 'btnPinDone',
+    'btnPin', 'pinHud', 'pinCoords', 'pinFromYou', 'btnPinDrop', 'btnPinFence', 'btnPinDone',
     'measureHud', 'measureTotal', 'btnMeasureUndo', 'btnMeasureClear', 'btnMeasureDone',
     'calibHud', 'btnCalibLeft', 'btnCalibRight', 'calibScale', 'calibScaleVal',
     'calibRotate', 'calibRotateVal', 'calibMeta', 'calibOpacityVal',
@@ -64,7 +64,7 @@
     'dlStatus', 'btnDlStats', 'btnDlClear', 'dlStats', 'sheetTools', 'btnOpenSun',
     'btnOpenCompass', 'btnOpenTracks', 'btnOpenGoTo', 'btnOpenGps', 'btnOpenBackup',
     'btnOpenHelp', 'btnOpenInstall', 'setUnits', 'setCoordFormat', 'setNight', 'setAwake',
-    'setHighAcc', 'setLabels', 'setGrid', 'setModernPins', 'setCompassRose',
+    'setHighAcc', 'setLabels', 'setGrid', 'setModernPins', 'setCompassRose', 'setTrackColor',
     'miniCompass', 'mcNeedle', 'setTrail', 'diagInfo', 'btnSelfTest',
     'btnClearAll', 'testOut', 'sheetSun', 'sunBody', 'sheetCompass', 'compassCanvas',
     'compassRead', 'compassMsg', 'btnCompassEnable', 'sheetHelp', 'sheetAddMap', 'btnPickMap',
@@ -774,6 +774,16 @@
     });
     U.on(el.btnPin, 'click', function () { togglePinMode(); });
     U.on(el.btnPinDrop, 'click', function () { openMarkSheet(map.pinLatLon(), 'crosshair'); });
+    U.on(el.btnPinFence, 'click', function () {
+      if (!H.Zones) return;
+      const ll = map.pinLatLon();
+      if (!ll) return;
+      const zone = H.Zones.newZone({
+        lat: ll.lat, lon: ll.lon, radius: 150,
+        name: 'Fence ' + (H.Zones.list.length + 1)
+      });
+      editZone(zone, true);          // name / radius / enter-exit, then it is drawn
+    });
     U.on(el.btnPinDone, 'click', function () { togglePinMode(false); });
     U.on(el.btnRec, 'click', function () { toggleRecording(); });
     U.on(el.btnWaypoints, 'click', function () { openSheet('sheetWaypoints'); });
@@ -1694,7 +1704,7 @@
     D.tracks.forEach(function (t) {
       const stats = D.trackStats(t);
       const row = U.el('div', { class: 'item' });
-      row.appendChild(U.el('span', { class: 'pin-mini', style: 'background:' + (t.color || '#53c2d6'), text: 'TR' }));
+      row.appendChild(U.el('span', { class: 'pin-mini', style: 'background:' + D.trackColor(t), text: 'TR' }));
       const main = U.el('div', { class: 'item-main' });
       main.appendChild(U.el('div', { class: 'item-title', text: t.name + (t.active ? ' \u00b7 recording' : '') }));
       main.appendChild(U.el('div', { class: 'item-sub',
@@ -2984,6 +2994,13 @@
       renderWaypoints();
       U.toast(D.settings.pinStyle === 'modern' ? 'Modern map pins' : 'Silhouette pins', 'ok', 1800);
     });
+    U.on(el.setTrackColor, 'change', function () {
+      D.settings.trackColor = el.setTrackColor.value || 'red';
+      D.saveSettings();
+      if (map) { map.setTracks(tracksForMap()); map.invalidate(); }
+      renderTracks();
+    });
+
     U.on(el.setCompassRose, 'change', function () {
       D.settings.compassRose = el.setCompassRose.checked;
       D.saveSettings();

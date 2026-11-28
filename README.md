@@ -28,7 +28,7 @@ devices:
   enter/exit switches, and they travel in your backup.
 - **Runs as an iPhone/iPad app**: a Capacitor shell (`docs/ios-app.md`) that ships the files
   inside the app, so it opens with no signal and no server; Android uses the same scaffolding.
-- **Track recording** with distance, time, elevation gain and GPX export.
+- **Track recording** with distance, time, elevation gain and GPX export — drawn as a thick **red line with a white casing** so it stands out on a topo map (Settings → *Track colour*: red / blue / orange / per track).
 - **Sun & moon**: sunrise, sunset, civil twilight, legal-light window, moon phase, % lit.
 - **Compass**, **distance measuring**, **go to coordinates**, UTM / DMS / decimal formats.
 - **Works offline**: the app shell is cached by a service worker, PDFs and spots live in
@@ -702,7 +702,7 @@ Tap rows to tick them (*All* takes everything the current search shows), then **
 confirm once. Bulk deletes are queued for the server together, so they stay deleted on your other
 devices too.
 
-**Fences (geofences).** *Tools → Fences → +* puts a circle at the centre of the map. In the
+**Fences (geofences).** *Tools → Fences → +* puts a circle at the centre of the map, and in **crosshair mode** the HUD has **Drop fence** right next to *Drop waypoint* (it lands on the crosshair and opens the editor). In the
 editor set the name, the **radius** (15 m – 5 km) and whether it should alert when you **enter**,
 when you **leave**, or both; the switch turns it on and off. The panel lists every fence with its
 live state (`INSIDE` / `outside` / `waiting for a fix`) and a **Map** button to jump to it, and the
@@ -747,6 +747,8 @@ Other gestures:
 ![The legend in the Spots panel: every symbol with its name](tests/screenshots/15-legend.png)
 
 ![Modern pins, the blue direction wedge and the compass rose](tests/screenshots/16-modern-pins.png)
+
+![A red track over a white casing, and Drop fence beside Drop waypoint](tests/screenshots/17-track-red.png)
 
 ---
 
@@ -1008,7 +1010,7 @@ python3 tests/check_compose.py  # compose port/env resolution, no containers sta
 cd server && python3 manage.py test maps    # server/API unit tests
 ```
 
-`tests/e2e.py` (132 checks): load without errors, the version in *Tools → About* matching
+`tests/e2e.py` (136 checks): load without errors, the version in *Tools → About* matching
 `js/version.js` with the service-worker cache named after it, **every spot type having a silhouette
 that rasterises for the canvas** (the deer marker carrying its white halo), **select-mode bulk delete**
 (tick two of three, confirm, both gone from memory and IndexedDB, mode ends), **self-hosted tiles in

@@ -748,6 +748,75 @@ def main():
             page.evaluate("window.Hunt.App.closeSheets()")
             page.wait_for_timeout(300)
 
+            # ---------------- track colour + drop-a-fence from the crosshair --------------
+            tracks = page.evaluate("""async () => {
+                const D = window.Hunt.Data, M = window.Hunt.App.map;
+                const pts = [];
+                let lat = 44.1200, lon = -71.5700;
+                for (let i = 0; i < 20; i++) {
+                    lat += 0.0004; lon += 0.0003;
+                    pts.push({ lat: lat, lon: lon, alt: null, t: Date.now() + i * 60000 });
+                }
+                const trk = { id: 'trk_colour', name: 'Colour test', points: pts,
+                              createdAt: Date.now(), updatedAt: Date.now(), color: '#53c2d6' };
+                D.tracks = [trk];
+                M.setView(44.1236, -71.5664, 17);
+                M.setTracks(D.tracks);
+                M.draw();
+                const c = document.getElementById('map');
+                const dpr = c.width / M.width;
+                const mid = M.latLonToScreen(pts[10].lat, pts[10].lon);
+                const ctx = c.getContext('2d');
+                let best = [0, 0, 0], score = -999;
+                for (let dx = -3; dx <= 3; dx++) {
+                    for (let dy = -3; dy <= 3; dy++) {
+                        const d = ctx.getImageData(Math.round((mid.x + dx) * dpr),
+                            Math.round((mid.y + dy) * dpr), 1, 1).data;
+                        const sc = d[0] - Math.max(d[1], d[2]);
+                        if (sc > score) { score = sc; best = [d[0], d[1], d[2]]; }
+                    }
+                }
+                const colours = { red: D.trackColor(trk) };
+                D.settings.trackColor = 'auto';
+                colours.auto = D.trackColor(trk);
+                D.settings.trackColor = 'red';
+                return { sampled: best, colours: colours, setting: D.settings.trackColor };
+            }""")
+            check("tracks are drawn red by default (over a white casing)",
+                  tracks["sampled"][0] > 140 and
+                  tracks["sampled"][0] > tracks["sampled"][2] + 40,
+                  tracks["sampled"])
+            check("the track colour setting still allows per-track colours",
+                  tracks["colours"]["red"] == "#e0392b" and
+                  tracks["colours"]["auto"] == "#53c2d6" and tracks["setting"] == "red",
+                  tracks["colours"])
+
+            fence_pin = page.evaluate("""async () => {
+                const App = window.Hunt.App, Z = window.Hunt.Zones, M = App.map;
+                App.closeSheets();
+                document.getElementById('btnPin').click();
+                await new Promise(r => setTimeout(r, 600));
+                const pin = M.pinLatLon();
+                document.getElementById('btnPinFence').click();
+                await new Promise(r => setTimeout(r, 700));
+                const open = document.getElementById('modalWrap').hidden === false;
+                const nameEl = document.getElementById('zoneName');
+                const wanted = nameEl ? nameEl.value : null;
+                document.getElementById('modalOk').click();
+                await new Promise(r => setTimeout(r, 800));
+                const z = Z.list.find(x => x.name === wanted);
+                document.getElementById('btnPinDone').click();
+                return { modal: open, name: wanted, created: !!z,
+                         lat: z ? z.lat : null, lon: z ? z.lon : null,
+                         pin: pin, radius: z ? z.radius : null };
+            }""")
+            check("the crosshair offers Drop fence next to Drop waypoint",
+                  fence_pin["modal"] is True and fence_pin["created"] is True, fence_pin)
+            check("that fence sits exactly on the crosshair",
+                  fence_pin["lat"] is not None and
+                  abs(fence_pin["lat"] - fence_pin["pin"]["lat"]) < 1e-6 and
+                  abs(fence_pin["lon"] - fence_pin["pin"]["lon"]) < 1e-6, fence_pin)
+
             # ---------------- modern pins, heading, compass rose --------------
             look = page.evaluate("""async () => {
                 const D = window.Hunt.Data, GPS = window.Hunt.GPS;
