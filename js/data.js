@@ -326,7 +326,7 @@
   };
 
   D.DEFAULT_SETTINGS = {
-    units: 'imperial', coordFormat: 'dd', night: false, awake: true, highAccuracy: true,
+    units: 'yards', coordFormat: 'dd', night: false, awake: true, highAccuracy: true,
     labels: true, grid: false, trail: true,
     pinStyle: 'modern',       // modern rounded pins | classic silhouettes
     trackColor: 'red',        // red | blue | orange | auto (per track)

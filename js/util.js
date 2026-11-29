@@ -70,18 +70,50 @@
   };
 
   /* ------------------------------ formatting ------------------------------ */
-  let units = 'imperial';
-  U.setUnits = function (u) { units = u === 'metric' ? 'metric' : 'imperial'; };
+  /* Three ways to read a distance:
+       yards    - US hunting default: yards up close, miles beyond (0.25 mi)
+       imperial - feet up close, miles beyond
+       metric   - metres, then kilometres
+     The choice is stored in settings (and travels in the backup), so it is your
+     default until you change it again. */
+  let units = 'yards';
+  U.setUnits = function (u) {
+    units = (u === 'metric' || u === 'imperial') ? u : 'yards';
+  };
   U.units = () => units;
   U.isMetric = () => units === 'metric';
+  /** Short-range unit label for the current system: yd / ft / m. */
+  U.distUnit = () => (units === 'metric' ? 'm' : units === 'imperial' ? 'ft' : 'yd');
+  /** Short-range conversion factor: metres -> display units. */
+  U.distFactor = () => (units === 'metric' ? 1 : units === 'imperial' ? 1 / M_PER_FT : 1 / M_PER_YD);
 
-  const M_PER_FT = 0.3048, M_PER_MI = 1609.344;
+  const M_PER_FT = 0.3048, M_PER_MI = 1609.344, M_PER_YD = 0.9144;
+  const YDS_PER_MI = M_PER_MI / M_PER_YD;
+
+  /** Metres as a number in the current short unit (for inputs and maths). */
+  U.toDisplayDist = function (meters) {
+    if (meters == null || !isFinite(meters)) return null;
+    return meters * U.distFactor();
+  };
+  /** A number typed in the current short unit, back to metres. */
+  U.fromDisplayDist = function (value) {
+    const n = U.parseNum(value, NaN);
+    if (!isFinite(n)) return null;
+    return n / U.distFactor();
+  };
 
   U.fmtDist = function (meters) {
     if (meters == null || !isFinite(meters)) return '--';
     if (units === 'metric') {
       if (meters < 1000) return Math.round(meters) + ' m';
       return (meters / 1000).toFixed(meters < 10000 ? 2 : 1) + ' km';
+    }
+    if (units === 'yards') {
+      const yd = meters / M_PER_YD;
+      if (yd < YDS_PER_MI / 4) {                 // below a quarter mile: yards
+        return (yd < 50 ? Math.round(yd) : Math.round(yd / 5) * 5) + ' yd';
+      }
+      return (meters / M_PER_MI).toFixed(meters < 16093 ? 2 : 1) + ' mi';
     }
     const ft = meters / M_PER_FT;
     if (ft < 1000) return Math.round(ft / 5) * 5 + ' ft';
@@ -90,6 +122,11 @@
   U.fmtDistShort = function (meters) {
     if (meters == null || !isFinite(meters)) return '--';
     if (units === 'metric') return meters < 1000 ? Math.round(meters) + ' m' : (meters / 1000).toFixed(2) + ' km';
+    if (units === 'yards') {
+      const yd = meters / M_PER_YD;
+      if (yd < YDS_PER_MI / 4) return Math.round(yd) + ' yd';
+      return (meters / M_PER_MI).toFixed(2) + ' mi';
+    }
     const ft = meters / M_PER_FT;
     return ft < 1000 ? Math.round(ft) + ' ft' : (meters / M_PER_MI).toFixed(2) + ' mi';
   };

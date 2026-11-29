@@ -924,13 +924,13 @@
       const poor = st.accuracy != null && st.accuracy > 35;
       const net = st.source === 'network';
       cls = stale || poor ? 'warn' : 'ok';
-      label = st.accuracy != null ? '\u00b1' + Math.round(st.accuracy) + ' m' : 'GPS fix';
+      label = st.accuracy != null ? '\u00b1' + U.fmtDistShort(st.accuracy) : 'GPS fix';
       if (net && (st.accuracy == null || st.accuracy > 100)) label += ' \u00b7 Wi-Fi';
       if (stale) label += ' \u00b7 ' + U.fmtAge(age);
       else if (poor && !net) label += ' \u00b7 weak';
     } else if (st.status === 'waiting') {
       cls = 'wait';
-      label = st.lat != null ? 'GPS \u00b1' + Math.round(st.accuracy) + ' m' : 'Searching\u2026';
+      label = st.lat != null ? 'GPS \u00b1' + U.fmtDistShort(st.accuracy) : 'Searching\u2026';
       if (st.slow && st.lat == null) {
         const secs = st.startedAt ? Math.round((Date.now() - st.startedAt) / 1000) : 0;
         label = 'No fix \u00b7 ' + secs + ' s';
@@ -962,7 +962,7 @@
     el.gpsWarn.hidden = !warn;
     if (warn && el.gpsWarn.textContent !== warn) el.gpsWarn.textContent = warn;
     if (!ticking && st.status === 'ok' && st.accuracy != null && st.accuracy > 60 && st.source !== 'network') {
-      U.toast('Weak GPS (\u00b1' + Math.round(st.accuracy) + ' m). Move to open sky.', 'err', 3000);
+      U.toast('Weak GPS (\u00b1' + U.fmtDistShort(st.accuracy) + '). Move to open sky.', 'err', 3000);
     }
   }
 
@@ -1246,12 +1246,22 @@
 
   /** One editor for new and existing fences (a modal keeps it to a few taps). */
   function editZone(zone, isNew) {
+    // Radius is stored in metres but typed in whatever units the app is set to.
+    const unit = U.distUnit();
+    const shown = Math.round(U.toDisplayDist(zone.radius) || 0);
     const html =
       '<label class="field"><span>Name</span><input type="text" id="zoneName" value="' +
         U.escapeHtml(zone.name || '') + '"></label>' +
-      '<label class="field"><span>Radius (metres)</span>' +
-        '<input type="number" id="zoneRadius" min="' + H.Zones.MIN_R + '" max="' +
-        H.Zones.MAX_R + '" step="5" value="' + zone.radius + '"></label>' +
+      '<label class="field"><span>Radius (' + unit + ')</span>' +
+        '<input type="number" inputmode="decimal" id="zoneRadius" min="' +
+        Math.ceil(U.toDisplayDist(H.Zones.MIN_R)) + '" max="' +
+        Math.floor(U.toDisplayDist(H.Zones.MAX_R)) + '" step="1" value="' + shown + '"></label>' +
+      '<div class="row gap" id="zoneRadiusPresets">' +
+        [50, 100, 200, 400].map(function (v) {
+          return '<button type="button" class="mini-btn" data-yd="' + v + '">' + v + ' ' + unit + '</button>';
+        }).join('') +
+      '</div>' +
+      '<p class="note small" id="zoneRadiusHint"></p>' +
       '<label class="switch-row"><span>Alert when entering</span>' +
         '<input type="checkbox" id="zoneEnter"' + (zone.onEnter ? ' checked' : '') + '></label>' +
       '<label class="switch-row"><span>Alert when leaving</span>' +
@@ -1264,7 +1274,8 @@
       okText: isNew ? 'Add fence' : 'Save',
       onOk: function (body) {
         const name = (body.querySelector('#zoneName').value || '').trim() || 'Fence';
-        const radius = U.clamp(parseInt(body.querySelector('#zoneRadius').value, 10) || 150,
+        const typed = U.fromDisplayDist(body.querySelector('#zoneRadius').value);
+        const radius = U.clamp(Math.round(typed == null ? 150 : typed),
           H.Zones.MIN_R, H.Zones.MAX_R);
         zone.name = name;
         zone.radius = radius;
@@ -1279,6 +1290,27 @@
         });
       }
     });
+    // Live unit maths: type in yd/ft/m, see what gets stored (metres).
+    const input = document.getElementById('zoneRadius');
+    const hint = document.getElementById('zoneRadiusHint');
+    const presets = document.getElementById('zoneRadiusPresets');
+    if (input && hint) {
+      const refresh = function () {
+        const m = U.fromDisplayDist(input.value);
+        hint.textContent = (m == null || m <= 0) ? 'Enter a radius'
+          : U.fmtDist(m) + ' radius \u00b7 ' + Math.round(m) + ' m stored (units from Settings)';
+      };
+      input.addEventListener('input', refresh);
+      if (presets) {
+        presets.addEventListener('click', function (ev) {
+          const b = ev.target.closest('[data-yd]');
+          if (!b) return;
+          input.value = b.getAttribute('data-yd');
+          refresh();
+        });
+      }
+      refresh();
+    }
   }
 
   /* ------------------------------- licences ------------------------------- */
@@ -2633,7 +2665,8 @@
       ['Heading', GPS.displayHeading() == null ? '--' :
         headingText(GPS.displayHeading()) +
         (GPS.compass.enabled && GPS.compass.heading != null ? ' (compass)' : ' (course)')],
-      ['Accuracy', st.accuracy != null ? '\u00b1' + st.accuracy.toFixed(1) + ' m (' + U.fmtDist(st.accuracy) + ')' : '--'],
+      ['Accuracy', st.accuracy != null ? U.fmtDist(st.accuracy) + ' ('
+        + st.accuracy.toFixed(1) + ' m)' : '--'],
       ['Searching', (st.status === 'waiting' && st.startedAt)
         ? Math.round((Date.now() - st.startedAt) / 1000) + ' s' : '--'],
       ['Latitude', st.lat != null ? G.fmtDMSlat(st.lat) : '--'],
@@ -3267,6 +3300,8 @@
       D.saveSettings();
       renderWaypoints();
       renderTracks();
+      renderZones();
+      renderGpsDetails();
       updateCoordHud();
       updateTargetBar();
       updateTrackHud();

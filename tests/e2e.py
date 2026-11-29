@@ -218,7 +218,8 @@ def main():
             page.wait_for_timeout(400)
             check("nav bar visible", page.is_visible("#navTargetBar"))
             nav = page.inner_text("#navTargetDist")
-            check("nav bar shows distance/bearing", ("ft" in nav or "mi" in nav) and "\u00b0" in nav, nav)
+            check("nav bar shows distance/bearing",
+                  ("yd" in nav or "ft" in nav or "mi" in nav) and "\u00b0" in nav, nav)
             # ---------------- sun/moon ----------------
             page.click("#btnSun")
             page.wait_for_timeout(600)
@@ -748,6 +749,56 @@ def main():
             page.evaluate("window.Hunt.App.closeSheets()")
             page.wait_for_timeout(300)
 
+            # ---------------- distance units: yards by default, and changeable --------
+            units = page.evaluate("""async () => {
+                const D = window.Hunt.Data, U = window.Hunt.Util;
+                const sel = document.getElementById('setUnits');
+                const out = { defaults: D.DEFAULT_SETTINGS.units, setting: D.settings.units,
+                              select: sel ? sel.value : null,
+                              options: sel ? [...sel.options].map(o => o.value) : [],
+                              yard: [U.fmtDist(30), U.fmtDist(150), U.fmtDist(3000)],
+                              toM: U.fromDisplayDist('200'), unit: U.distUnit() };
+                function pick(v) {
+                    sel.value = v;
+                    sel.dispatchEvent(new Event('change'));
+                }
+                pick('imperial');
+                out.imperial = [U.fmtDist(30), U.fmtDist(150)];
+                pick('metric');
+                out.metric = [U.fmtDist(30), U.fmtDist(150), U.fmtDist(3000)];
+                // the fence editor must follow the unit that is selected
+                document.getElementById('btnZoneAdd').click();
+                await new Promise(r => setTimeout(r, 400));
+                const lab = [...document.querySelectorAll('#modalBody .field span')]
+                    .map(e => e.textContent).find(t => t.indexOf('Radius') === 0) || '';
+                out.metricLabel = lab;
+                out.metricValue = parseFloat(document.getElementById('zoneRadius').value);
+                document.getElementById('modalCancel').click();
+                pick('yards');
+                out.metricLabelBack = U.distUnit();
+                await D.saveSettingsNow();
+                const stored = await window.Hunt.DB.kvGet('settings', null);
+                out.stored = stored ? stored.units : null;
+                return out;
+            }""")
+            check("distances default to yards, not feet",
+                  units["defaults"] == "yards" and units["setting"] == "yards" and
+                  units["select"] == "yards", units)
+            check("yards are a third option in Settings",
+                  units["options"] == ["yards", "imperial", "metric"], units["options"])
+            check("short distances read in yards, long ones in miles",
+                  units["yard"] == ["33 yd", "165 yd", "1.86 mi"], units["yard"])
+            check("feet and miles are still there if you want them",
+                  units["imperial"] == ["100 ft", "490 ft"], units["imperial"])
+            check("and so are metres and kilometres",
+                  units["metric"] == ["30 m", "150 m", "3.00 km"], units["metric"])
+            check("200 yd converts back to metres", abs(units["toM"] - 182.88) < 0.01, units["toM"])
+            check("the fence editor asks for the selected unit",
+                  units["metricLabel"] == "Radius (m)" and units["metricValue"] == 150,
+                  {"label": units["metricLabel"], "value": units["metricValue"]})
+            check("the choice is remembered as your default",
+                  units["stored"] == "yards" and units["metricLabelBack"] == "yd", units)
+
             # ---------------- track colour + drop-a-fence from the crosshair --------------
             tracks = page.evaluate("""async () => {
                 const D = window.Hunt.Data, M = window.Hunt.App.map;
@@ -920,19 +971,42 @@ def main():
             page.evaluate("document.getElementById('btnZoneAdd').click()")
             page.wait_for_timeout(600)
             page.fill("#zoneName", "Sanctuary")
+            radius_field = page.evaluate("""() => {
+                const lab = [...document.querySelectorAll('#modalBody .field span')]
+                    .map(e => e.textContent).find(t => t.indexOf('Radius') === 0) || '';
+                return {
+                    label: lab,
+                    unit: lab.slice(lab.indexOf('(') + 1, lab.indexOf(')')),
+                    presets: [...document.querySelectorAll('#zoneRadiusPresets [data-yd]')]
+                        .map(b => b.textContent)
+                };
+            }""")
             page.fill("#zoneRadius", "240")
+            page.wait_for_timeout(200)
+            radius_hint = page.inner_text("#zoneRadiusHint")
             page.click("#modalOk")
             page.wait_for_timeout(900)
-            fence = page.evaluate("""() => ({
-                rows: [...document.querySelectorAll('#zoneList .item-title')].map(e => e.textContent),
-                onMap: (window.Hunt.App.map.zones || []).length,
-                radius: (window.Hunt.Zones.list.find(z => z.name === 'Sanctuary') || {}).radius,
-                sub: (document.querySelector('#zoneList .item-sub') || {}).textContent || ''
-            })""")
+            fence = page.evaluate("""() => {
+                const rows = [...document.querySelectorAll('#zoneList .item')];
+                const row = rows.find(r => r.textContent.indexOf('Sanctuary') >= 0);
+                return {
+                    rows: rows.map(r => (r.querySelector('.item-title') || {}).textContent),
+                    onMap: (window.Hunt.App.map.zones || []).length,
+                    radius: (window.Hunt.Zones.list.find(z => z.name === 'Sanctuary') || {}).radius,
+                    sub: (document.querySelector('#zoneList .item-sub') || {}).textContent || '',
+                    own: row ? (row.querySelector('.item-sub') || {}).textContent || '' : ''
+                };
+            }""")
+            check("the fence radius is typed in your units, not metres",
+                  radius_field["unit"] == "yd" and radius_field["presets"][0].endswith("yd"),
+                  radius_field)
+            check("240 yd is stored as metres",
+                  fence["radius"] is not None and abs(fence["radius"] - 219) <= 1,
+                  {"typed": 240, "unit": "yd", "stored_m": fence["radius"], "hint": radius_hint})
             check("a fence added from the panel is stored and drawn",
-                  "Sanctuary" in fence["rows"] and fence["onMap"] >= 1 and fence["radius"] == 240,
-                  fence)
+                  "Sanctuary" in fence["rows"] and fence["onMap"] >= 1, fence)
             check("the fence row says what it watches", "radius" in fence["sub"], fence["sub"])
+            check("the fence row reads back in yards", "240 yd" in fence["own"], fence["own"])
             page.evaluate("""() => {
                 const row = [...document.querySelectorAll('#zoneList .item')]
                     .find(r => r.textContent.indexOf('Sanctuary') >= 0);

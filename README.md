@@ -331,7 +331,7 @@ Accounts live in this server's database — no external service, no email confir
 | *Wrong user name or password* | Case-insensitive and whitespace-tolerant now; the admin password is `HUNTMAP_ADMIN_PASSWORD`. Change it with `docker exec -it huntmap python manage.py changepassword admin`. |
 | *The server replied with a web page instead of JSON* | Something in front (Cloudflare **Access**, an auth proxy, a captive portal) intercepted `/api/`. Sign in there first, or bypass `/api/*` for that app. |
 | *Could not reach the server* | Wrong host/port, or the container is down. Check `curl -sk https://<host>:8443/api/me/`. |
-| *I don't see a button the docs mention* (Sync spots, Edit on a map, state/county fields) | The phone is running a cached copy of the app. **Tools → About** shows `HuntMap v…` — compare it with `js/version.js`. Press **Tools → About → Update app** (clears the cache, unregisters the service worker, reloads); your data is kept. Then **Tools → Account → Check server**: `app v1.11.0 · server v4 …` proves both ends are current. |
+| *I don't see a button the docs mention* (Sync spots, Edit on a map, state/county fields) | The phone is running a cached copy of the app. **Tools → About** shows `HuntMap v…` — compare it with `js/version.js`. Press **Tools → About → Update app** (clears the cache, unregisters the service worker, reloads); your data is kept. Then **Tools → Account → Check server**: `app v1.17.0 · server v4 …` proves both ends are current. |
 | *GPS says “Not supported” / “No GPS” in airplane mode* | Fixed in **v1.15.1**: iOS reports error 2 (“position unavailable”) while the chip is still acquiring. The app now says “Waiting for satellites”, keeps the high-accuracy watch (90 s) and retries by itself; press **GPS → Satellites only** and give it 30–120 s under open sky. The message only really means no GPS when it reads “No GPS in this browser”. |
 | *Deleted spots come back after a sync* | Fixed in **v1.10.1**: the app sent a deletion without coordinates and the server skipped it. Redeploy the container **and** press **Tools → About → Update app** on the phone (both sides carry the fix). If the account sheet says *"N deletions not applied by the server — it is an older build"*, the container is still the old image. |
 | *Check server says `0 maps in the library`* | The library really is empty: it only holds maps you uploaded. Add a map on the phone with **Copy to my PC library** ticked (it is ticked by default when signed in), use **Maps → Your maps → Edit → Copy to my PC library** for a map already on the phone, or drop files in `/upload/`. |
@@ -703,10 +703,12 @@ confirm once. Bulk deletes are queued for the server together, so they stay dele
 devices too.
 
 **Fences (geofences).** *Tools → Fences → +* puts a circle at the centre of the map, and in **crosshair mode** the HUD has **Drop fence** right next to *Drop waypoint* (it lands on the crosshair and opens the editor). In the
-editor set the name, the **radius** (15 m – 5 km) and whether it should alert when you **enter**,
-when you **leave**, or both; the switch turns it on and off. The panel lists every fence with its
-live state (`INSIDE` / `outside` / `waiting for a fix`) and a **Map** button to jump to it, and the
-circle is drawn on the map with its name on the edge.
+editor set the name, the **radius** and whether it should alert when you **enter**,
+when you **leave**, or both; the switch turns it on and off. The radius is typed in **your own
+units** — `Radius (yd)` by default, with 50 / 100 / 200 / 400 quick picks — and it is stored as
+metres (15 m – 5 km) so switching units never changes when the fence fires. The panel lists every
+fence with its live state (`INSIDE` / `outside` / `waiting for a fix`), the radius read back in your
+units, and a **Map** button to jump to it; the circle is drawn on the map with its name on the edge.
 
 When a fence fires you get a banner (`Entered Sanctuary · 210 ft`), two rising tones on the way in
 and two falling tones on the way out, a vibration pattern, and — in the iOS/Android app — a local
@@ -928,7 +930,7 @@ maps** (unlimited, precise, no policy issues) — that is why the PDF workflow e
 
 | Setting | Effect |
 | --- | --- |
-| Units | Feet/miles or metres/km everywhere (distances, elevations, speeds). |
+| Units | **Yards/miles (default)**, feet/miles or metres/km everywhere — distances, elevations, speeds, fence radii. The choice is saved, so it is your default. |
 | Coordinates | Decimal degrees, deg/min/sec or UTM in the HUD and lists. |
 | Red night mode | Black/red UI and dimmed map — preserves night vision. |
 | Keep screen awake | Wake lock while the app is open. |
@@ -1010,13 +1012,13 @@ python3 tests/check_compose.py  # compose port/env resolution, no containers sta
 cd server && python3 manage.py test maps    # server/API unit tests
 ```
 
-`tests/e2e.py` (136 checks): load without errors, the version in *Tools → About* matching
+`tests/e2e.py` (147 checks): load without errors, the version in *Tools → About* matching
 `js/version.js` with the service-worker cache named after it, **every spot type having a silhouette
 that rasterises for the canvas** (the deer marker carrying its white halo), **select-mode bulk delete**
 (tick two of three, confirm, both gone from memory and IndexedDB, mode ends), **self-hosted tiles in
 symbols legend** (16 drawings with names, opened from the Spots panel), **airplane-mode GPS** (a no-fix error keeps waiting and retrying instead of claiming “not supported”), **commercial mode** (paid mode picked up, community/Esri sources hidden, your tiles the default, tiles
 fetched from `/tiles/…`, the credit being a link to the OSM copyright page, the Licences sheet listing
-what is withheld, a stored forbidden base map replaced on load), **geofences** (state adopted on the first fix, edge slack, enter/exit, cooldown, disabled fences, add/edit/delete through the panel), **the native shell** (detected, labelled in About, no service worker, no JS errors), GPS fix (two-phase: a quick network/Wi-Fi request
+what is withheld, a stored forbidden base map replaced on load), **geofences** (state adopted on the first fix, edge slack, enter/exit, cooldown, disabled fences, add/edit/delete through the panel, radius typed in yards and stored as metres), **distance units** (yards the default and a third Settings option, `33 yd` / `165 yd` / `1.86 mi`, feet and metric unchanged, `200 yd` → `182.88 m`, the choice persisted), **the native shell** (detected, labelled in About, no service worker, no JS errors), GPS fix (two-phase: a quick network/Wi-Fi request
 then a high-accuracy watch, source recorded, watchdog armed, and the **Fast Wi-Fi fix** button
 switching the watch to network mode), HUD coordinates/UTM, base map default and
 tile loading, tile-policy handling (Referer, OSM throttling/600-tile cap, an HTML "Access blocked"

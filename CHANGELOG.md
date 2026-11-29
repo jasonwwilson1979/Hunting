@@ -10,6 +10,30 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versions
 [SemVer](https://semver.org/): `MAJOR` = data/API breaks, `MINOR` = new features,
 `PATCH` = fixes.
 
+## [1.17.0] — 2026-11-27
+
+### Added
+- **Yards.** Settings → *Units* is now **Yards / miles** (the default), **Feet / miles**
+  or **Meters / km**. It applies everywhere a distance is shown: waypoints, tracks,
+  fences, the nav bar, the GPS accuracy chip, elevations and speeds. Short distances
+  read in yards and switch to miles past a quarter mile (240 yd, then 1.86 mi).
+- **The fence radius is typed in your units.** The editor is labelled `Radius (yd)`,
+  `Radius (ft)` or `Radius (m)` and converts to metres on save, with 50 / 100 / 200 / 400
+  quick-pick buttons and a live line saying what will be stored (e.g. `240 yd radius ·
+  219 m stored`). The Fences list reads the radius back in your units too.
+
+### Changed
+- Your unit choice is saved with the rest of your settings (and in backups), so it stays
+  your default until you change it; yards is the default for a new install.
+- Fence alerts still compare in metres internally, so switching units never changes when
+  a fence fires — only how it reads.
+
+### Tests
+- `tests/e2e.py` (147 checks): yards is the default and is a third Settings option,
+  `33 yd` / `165 yd` / `1.86 mi` formatting, feet and metric unchanged, `200 yd` →
+  `182.88 m` round trip, the editor asks for `Radius (yd)` and stores a typed `240 yd` as
+  `219 m`, and the choice survives being saved to storage.
+
 ## [1.16.1] — 2026-11-27
 
 ### Added
