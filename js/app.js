@@ -779,7 +779,7 @@
       const ll = map.pinLatLon();
       if (!ll) return;
       const zone = H.Zones.newZone({
-        lat: ll.lat, lon: ll.lon, radius: 150,
+        lat: ll.lat, lon: ll.lon, radius: defaultFenceRadius(),
         name: 'Fence ' + (H.Zones.list.length + 1)
       });
       editZone(zone, true);          // name / radius / enter-exit, then it is drawn
@@ -1237,10 +1237,17 @@
     if (map && H.Zones) map.setZones(D.settings.zoneShow === false ? [] : H.Zones.list);
   }
 
+  /** Default fence size: about the same 90 m circle written in your own unit. */
+  function defaultFenceRadius() {
+    const unit = U.distUnit();
+    if (unit === 'm') return 150;
+    return Math.round(U.fromDisplayDist(unit === 'yd' ? 100 : 300));
+  }
+
   function addZone() {
     if (!H.Zones) return;
     const center = map.getCenterLatLon();
-    editZone(H.Zones.newZone({ lat: center.lat, lon: center.lon, radius: 150,
+    editZone(H.Zones.newZone({ lat: center.lat, lon: center.lon, radius: defaultFenceRadius(),
       name: 'Fence ' + (H.Zones.list.length + 1) }), true);
   }
 
@@ -1290,7 +1297,7 @@
         });
       }
     });
-    // Live unit maths: type in yd/ft/m, see what gets stored (metres).
+    // Live unit maths: the box is in your units, storage stays in metres.
     const input = document.getElementById('zoneRadius');
     const hint = document.getElementById('zoneRadiusHint');
     const presets = document.getElementById('zoneRadiusPresets');
@@ -1298,7 +1305,7 @@
       const refresh = function () {
         const m = U.fromDisplayDist(input.value);
         hint.textContent = (m == null || m <= 0) ? 'Enter a radius'
-          : U.fmtDist(m) + ' radius \u00b7 ' + Math.round(m) + ' m stored (units from Settings)';
+          : U.fmtDist(m) + ' radius \u00b7 alerts fire when you cross the line';
       };
       input.addEventListener('input', refresh);
       if (presets) {

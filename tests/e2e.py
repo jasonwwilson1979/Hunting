@@ -776,9 +776,29 @@ def main():
                 document.getElementById('modalCancel').click();
                 pick('yards');
                 out.metricLabelBack = U.distUnit();
+                // in yards the editor must not mention metres anywhere
+                document.getElementById('btnZoneAdd').click();
+                await new Promise(r => setTimeout(r, 400));
+                out.yardLabel = [...document.querySelectorAll('#modalBody .field span')]
+                    .map(e => e.textContent).find(t => t.indexOf('Radius') === 0) || '';
+                out.yardValue = parseFloat(document.getElementById('zoneRadius').value);
+                out.yardHint = (document.getElementById('zoneRadiusHint') || {}).textContent || '';
+                document.getElementById('modalCancel').click();
                 await D.saveSettingsNow();
                 const stored = await window.Hunt.DB.kvGet('settings', null);
                 out.stored = stored ? stored.units : null;
+
+                // an old install that never chose a unit (feet was the old implicit
+                // default) is moved to yards once; an explicit metric is kept
+                const save = async (patch) => {
+                    await window.Hunt.DB.kvSet('settings',
+                        Object.assign({}, D.settings, patch));
+                    await D.load();
+                    return D.settings.units;
+                };
+                out.fromFeet = await save({ units: 'imperial', unitsV2: false });
+                out.fromMetric = await save({ units: 'metric', unitsV2: false });
+                out.afterReset = await save({ units: 'yards', unitsV2: true });
                 return out;
             }""")
             check("distances default to yards, not feet",
@@ -796,8 +816,20 @@ def main():
             check("the fence editor asks for the selected unit",
                   units["metricLabel"] == "Radius (m)" and units["metricValue"] == 150,
                   {"label": units["metricLabel"], "value": units["metricValue"]})
+            check("with yards selected the fence editor is all yards",
+                  units["yardLabel"] == "Radius (yd)" and "yd" in units["yardHint"] and
+                  " m " not in units["yardHint"] and "metre" not in units["yardHint"].lower(),
+                  {"label": units["yardLabel"], "value": units["yardValue"],
+                   "hint": units["yardHint"]})
+            check("a new fence starts at 100 yd, not 150 m",
+                  abs(units["yardValue"] - 100) <= 1, units["yardValue"])
+            check("an old feet setting is moved to yards once",
+                  units["fromFeet"] == "yards", units["fromFeet"])
+            check("an explicit metric choice is left alone",
+                  units["fromMetric"] == "metric", units["fromMetric"])
             check("the choice is remembered as your default",
-                  units["stored"] == "yards" and units["metricLabelBack"] == "yd", units)
+                  units["stored"] == "yards" and units["metricLabelBack"] == "yd" and
+                  units["afterReset"] == "yards", units)
 
             # ---------------- track colour + drop-a-fence from the crosshair --------------
             tracks = page.evaluate("""async () => {

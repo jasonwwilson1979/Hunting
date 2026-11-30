@@ -327,6 +327,7 @@
 
   D.DEFAULT_SETTINGS = {
     units: 'yards', coordFormat: 'dd', night: false, awake: true, highAccuracy: true,
+    unitsV2: false,          // set once the v1.17 yards migration has run
     labels: true, grid: false, trail: true,
     pinStyle: 'modern',       // modern rounded pins | classic silhouettes
     trackColor: 'red',        // red | blue | orange | auto (per track)
@@ -358,7 +359,17 @@
   /* ------------------------------- load ------------------------------- */
   D.load = function () {
     return DB.kvGet('settings', null).then(function (saved) {
-      if (saved && typeof saved === 'object') D.settings = Object.assign({}, D.DEFAULT_SETTINGS, saved);
+      if (saved && typeof saved === 'object') {
+        D.settings = Object.assign({}, D.DEFAULT_SETTINGS, saved);
+        // v1.17.1: yards became the default unit. Feet was only ever the implicit
+        // default (it was never chosen from a list), so a stored "imperial" is
+        // moved to yards once. A deliberate metric choice is left alone.
+        if (D.settings.unitsV2 !== true) {
+          if (D.settings.units !== 'metric') D.settings.units = 'yards';
+          D.settings.unitsV2 = true;
+          D.saveSettingsNow();
+        }
+      }
       return Promise.all([DB.getAll('waypoints'), DB.getAll('tracks'), DB.getAll('layers')]);
     }).then(function (res) {
       D.waypoints = (res[0] || []).filter(function (w) { return w && isFinite(w.lat) && isFinite(w.lon); });

@@ -10,6 +10,31 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versions
 [SemVer](https://semver.org/): `MAJOR` = data/API breaks, `MINOR` = new features,
 `PATCH` = fixes.
 
+## [1.17.1] — 2026-11-27
+
+### Fixed
+- **The fence editor no longer mentions metres.** Its helper line used to read
+  “240 yd radius · 219 m stored”; it now stays in your units
+  (“240 yd radius · alerts fire when you cross the line”). Nothing in the
+  Fences panel, the editor or the alerts shows metres unless you picked metres.
+- **Existing installs now actually get yards.** Settings were saved long before the unit
+  list grew, so a phone that had ever saved a setting kept the old implicit `feet`. On
+  first load after this release a stored `feet` value is moved to **yards** once (a
+  deliberate *metres* choice is left alone), so the default really is yards.
+- **The iOS/Android bundle was stale.** `www/` is a build output and had not been
+  regenerated since **v1.12.0** — a native build from it still showed
+  “Radius (metres)”. `www/` is rebuilt at **v1.17.1**; rebuild the app in Xcode to
+  pick it up.
+
+### Changed
+- A new fence starts at **100 yd** (or 300 ft / 150 m) instead of 150 m, so the default
+  circle is about the same size in every unit (~90 m across is the point of it).
+
+### Tests
+- `tests/e2e.py` (151 checks): with yards selected the editor reads `Radius (yd)`, its
+  hint contains no `m`/“metre”, a new fence starts at 100 yd, a stored `feet`
+  setting migrates to yards, and a stored `metric` setting is kept.
+
 ## [1.17.0] — 2026-11-27
 
 ### Added

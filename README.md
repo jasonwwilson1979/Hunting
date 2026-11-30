@@ -705,7 +705,7 @@ devices too.
 **Fences (geofences).** *Tools → Fences → +* puts a circle at the centre of the map, and in **crosshair mode** the HUD has **Drop fence** right next to *Drop waypoint* (it lands on the crosshair and opens the editor). In the
 editor set the name, the **radius** and whether it should alert when you **enter**,
 when you **leave**, or both; the switch turns it on and off. The radius is typed in **your own
-units** — `Radius (yd)` by default, with 50 / 100 / 200 / 400 quick picks — and it is stored as
+units** — `Radius (yd)` by default, starting at 100 yd, with 50 / 100 / 200 / 400 quick picks — and it is stored as
 metres (15 m – 5 km) so switching units never changes when the fence fires. The panel lists every
 fence with its live state (`INSIDE` / `outside` / `waiting for a fix`), the radius read back in your
 units, and a **Map** button to jump to it; the circle is drawn on the map with its name on the edge.
@@ -1012,13 +1012,13 @@ python3 tests/check_compose.py  # compose port/env resolution, no containers sta
 cd server && python3 manage.py test maps    # server/API unit tests
 ```
 
-`tests/e2e.py` (147 checks): load without errors, the version in *Tools → About* matching
+`tests/e2e.py` (151 checks): load without errors, the version in *Tools → About* matching
 `js/version.js` with the service-worker cache named after it, **every spot type having a silhouette
 that rasterises for the canvas** (the deer marker carrying its white halo), **select-mode bulk delete**
 (tick two of three, confirm, both gone from memory and IndexedDB, mode ends), **self-hosted tiles in
 symbols legend** (16 drawings with names, opened from the Spots panel), **airplane-mode GPS** (a no-fix error keeps waiting and retrying instead of claiming “not supported”), **commercial mode** (paid mode picked up, community/Esri sources hidden, your tiles the default, tiles
 fetched from `/tiles/…`, the credit being a link to the OSM copyright page, the Licences sheet listing
-what is withheld, a stored forbidden base map replaced on load), **geofences** (state adopted on the first fix, edge slack, enter/exit, cooldown, disabled fences, add/edit/delete through the panel, radius typed in yards and stored as metres), **distance units** (yards the default and a third Settings option, `33 yd` / `165 yd` / `1.86 mi`, feet and metric unchanged, `200 yd` → `182.88 m`, the choice persisted), **the native shell** (detected, labelled in About, no service worker, no JS errors), GPS fix (two-phase: a quick network/Wi-Fi request
+what is withheld, a stored forbidden base map replaced on load), **geofences** (state adopted on the first fix, edge slack, enter/exit, cooldown, disabled fences, add/edit/delete through the panel, radius typed in yards and stored as metres), **distance units** (yards the default and a third Settings option, `33 yd` / `165 yd` / `1.86 mi`, feet and metric unchanged, `200 yd` → `182.88 m`, a new fence starting at 100 yd, a stored `feet` setting migrating to yards while `metric` is kept, the choice persisted), **the native shell** (detected, labelled in About, no service worker, no JS errors), GPS fix (two-phase: a quick network/Wi-Fi request
 then a high-accuracy watch, source recorded, watchdog armed, and the **Fast Wi-Fi fix** button
 switching the watch to network mode), HUD coordinates/UTM, base map default and
 tile loading, tile-policy handling (Referer, OSM throttling/600-tile cap, an HTML "Access blocked"
